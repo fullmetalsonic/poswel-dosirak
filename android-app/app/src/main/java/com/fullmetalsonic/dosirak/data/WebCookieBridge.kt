@@ -31,15 +31,20 @@ class WebCookieBridge : CookieJar {
     val responseInterceptor = Interceptor { chain ->
         val response = chain.proceed(chain.request())
         val url = response.request.url
-        if (trusted(url)) {
+        if (!trusted(url)) return@Interceptor response
+        try {
             for (header in response.headers("Set-Cookie")) {
                 val latch = CountDownLatch(1)
                 onMain { CookieManager.getInstance().setCookie(url.toString(), header) { latch.countDown() } }
-                if (!latch.await(8, TimeUnit.SECONDS)) { response.close(); throw IOException("사이트 쿠키 저장 실패") }
+                if (!latch.await(8, TimeUnit.SECONDS)) throw IOException("사이트 쿠키 저장 실패")
             }
             onMain { CookieManager.getInstance().flush() }
+            response
+        } catch (failure: Throwable) {
+            response.close()
+            throw failure
         }
-        response
     }
-    private fun trusted(url: HttpUrl) = url.scheme == "https" && url.host == "dosirak.poswel.co.kr"
+    private fun trusted(url: HttpUrl) = url.scheme == "https" && url.host == "dosirak.poswel.co.kr" &&
+        url.port == 443 && url.username.isEmpty() && url.password.isEmpty()
 }

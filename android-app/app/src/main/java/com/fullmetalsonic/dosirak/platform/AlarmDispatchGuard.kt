@@ -11,6 +11,9 @@ internal object AlarmDispatchGuard {
     fun key(date: LocalDate?, generation: Long?): AlarmDispatchKey? =
         if (date == null || generation == null || generation < 0L) null else AlarmDispatchKey(date, generation)
 
+    fun ownsToken(token: String?, active: String?, pending: Iterable<String>): Boolean =
+        !token.isNullOrBlank() && (token == active || token in pending)
+
     fun shouldEnqueue(key: AlarmDispatchKey, active: AlarmDispatchKey?, pending: Iterable<AlarmDispatchKey>): Boolean =
         key != active && pending.none { it == key }
 

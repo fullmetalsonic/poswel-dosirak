@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
         val route = notificationPermissionRoute(Build.VERSION.SDK_INT >= 33, runtimeNotificationPermissionGranted(),
             history.getBoolean("asked", false), Build.VERSION.SDK_INT >= 33 &&
                 shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))
-        if (route == NotificationPermissionRoute.REQUEST) {
+        if (Build.VERSION.SDK_INT >= 33 && route == NotificationPermissionRoute.REQUEST) {
             history.edit().putBoolean("asked", true).apply()
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else controller.onAction(UiAction.OpenEnvironment("notifications"))

@@ -23,7 +23,7 @@ internal class SafeSiteExtractor(private val nanoTime: () -> Long = System::nano
         val omissions = linkedSetOf(DetailOmission.PERSONAL_FIELDS_EXCLUDED)
         var unknown = 0
         val elapsed: Long get() = (now() - started).coerceAtLeast(0)
-        val partial: Boolean get() = omissions.any { it !in setOf(DetailOmission.PERSONAL_FIELDS_EXCLUDED, DetailOmission.UNKNOWN_FIELDS_EXCLUDED) }
+        val partial: Boolean get() = omissions.any { it != DetailOmission.PERSONAL_FIELDS_EXCLUDED && it != DetailOmission.UNKNOWN_FIELDS_EXCLUDED }
         fun visit(depth: Int): Boolean {
             if (!available()) return false
             if (depth > 20) { omissions.add(DetailOmission.DEPTH_LIMIT); return false }
@@ -177,7 +177,7 @@ internal class SafeSiteExtractor(private val nanoTime: () -> Long = System::nano
                         }
                         if (part == "rating") ratingLinkPresent = true
                     }
-                } else if (node is TextNode && part in setOf("date", "quantity", "total", "status", "cancel")) {
+                } else if (node is TextNode && part in HISTORY_FIELDS) {
                     val value = node.wholeText
                     val output = text.getOrPut(requireNotNull(part)) { StringBuilder() }
                     if (value.length <= 128 && output.length + value.length <= 128) output.append(value).append(' ')
@@ -190,11 +190,11 @@ internal class SafeSiteExtractor(private val nanoTime: () -> Long = System::nano
                 }
             }
             walk(row, 0)
-            fun value(name: String) = text[name]?.toString()?.trim()?.replace(Regex("\\s+"), " ").orEmpty()
+            fun value(name: String) = text[name]?.toString()?.trim()?.replace(SPACES, " ").orEmpty()
             val date = DATE.matchEntire(value("date"))?.groupValues?.get(1)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 ?.takeIf { it.year in 2000..2100 }
-            val quantity = value("quantity").takeIf { it.matches(Regex("[0-9]{1,5}")) }?.toIntOrNull()?.takeIf { it in 0..10000 }
-            val total = value("total").takeIf { it.matches(Regex("[0-9]+(?:,[0-9]{3})*(?:\\s*원)?")) }
+            val quantity = value("quantity").takeIf { it.matches(QUANTITY) }?.toIntOrNull()?.takeIf { it in 0..10000 }
+            val total = value("total").takeIf { it.matches(TOTAL) }
                 ?.removeSuffix("원")?.trim()?.replace(",", "")?.toLongOrNull()?.takeIf { it in 0..1_000_000_000 }
             val status = when (value("status")) {
                 "주문완료" -> SafeHistoryStatus.ORDERED
@@ -336,6 +336,10 @@ internal class SafeSiteExtractor(private val nanoTime: () -> Long = System::nano
     }
 
     companion object {
+        private val HISTORY_FIELDS = setOf("date", "quantity", "total", "status", "cancel")
+        private val SPACES = Regex("\\s+")
+        private val QUANTITY = Regex("[0-9]{1,5}")
+        private val TOTAL = Regex("[0-9]+(?:,[0-9]{3})*(?:\\s*원)?")
         private val DATE = Regex("([0-9]{4}-[0-9]{2}-[0-9]{2})(?:\\s+[0-9]{2}:[0-9]{2}(?::[0-9]{2})?)?")
         private val CANCEL_TIME = Regex("(?:(?:[0-9]{2}|[0-9]{4})[-.][0-9]{2}[-.][0-9]{2}\\s+)?[0-9]{2}:[0-9]{2}(?::[0-9]{2})?")
         private val CANCEL_HANDLER = Regex("(?:javascript:\\s*)?jsOrderCxl\\(\\s*(['\"]?)[0-9]+\\1\\s*\\)\\s*;?")

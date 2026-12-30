@@ -403,6 +403,21 @@ class PoswelClientTest {
         assertTrue(exception("LOGIN_REQUIRED") { prepare(fixture("login")) }.submissionPossible)
         assertEquals(4, server.requestCount)
     }
+    @Test fun consecutiveCheckoutsKeepReplayProtectionWithoutRetainingTheirForms() {
+        val first = prepare()
+        enqueue("ok")
+        gateway.submit(first)
+        val second = prepare()
+        assertEquals(first, second)
+        assertTrue(exception("ALREADY_SUBMITTED") { gateway.submit(first) }.submissionPossible)
+        exception("CHECKOUT_UNVERIFIED") { gateway.submit(second.copy()) }
+        enqueue("ok")
+        gateway.submit(second)
+        assertTrue(exception("ALREADY_SUBMITTED") { gateway.submit(first) }.submissionPossible)
+        assertTrue(exception("ALREADY_SUBMITTED") { gateway.submit(second) }.submissionPossible)
+        assertEquals(10, server.requestCount)
+    }
+
     @Test fun finalSubmitExactlyOnceAndReturnsOnlyKnownAlert() {
         val checkout = prepare(); enqueue("<script>alert('주문이 완료 되었습니다.');location.href='/order.list.php';</script>")
         val receipt = gateway.submit(checkout); assertEquals("주문이 완료 되었습니다.", receipt.alert)

@@ -94,7 +94,11 @@ class VersionChecker(
         return try {
             transport.newCall(request).execute().use { response ->
                 when (response.code) {
-                    200 -> parseRelease(response.body?.string().orEmpty(), current)
+                    200 -> {
+                        val body = response.body ?: return unavailable("업데이트 정보가 비어 있습니다.")
+                        if (body.source().request(1_048_577L)) return unavailable("업데이트 정보가 너무 큽니다. 배포 페이지를 확인해 주세요.")
+                        parseRelease(body.string(), current)
+                    }
                     404 -> unavailable("저장소가 비공개이거나 공개된 정식 배포가 없어 확인할 수 없습니다.")
                     401 -> unavailable("배포 정보를 확인할 수 없습니다. 배포 페이지를 확인해 주세요.")
                     403, 429 -> unavailable(if (response.code == 429 || response.header("X-RateLimit-Remaining") == "0" || response.header("Retry-After") != null)

@@ -15,6 +15,7 @@ import android.os.PowerManager
 import android.os.UserManager
 import android.provider.Settings
 import com.fullmetalsonic.dosirak.domain.EnvironmentStatus
+import com.fullmetalsonic.dosirak.domain.NotificationEvent
 import com.fullmetalsonic.dosirak.diagnostics.*
 import java.time.ZoneId
 
@@ -22,7 +23,8 @@ internal fun batterySettingsActions(batteryExempt: Boolean): List<String> =
     (if (batteryExempt) emptyList() else listOf(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)) +
         listOf(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
 
-class EnvironmentInspector(context: Context, private val diagnostics: DiagnosticSink = DiagnosticSink.NONE) {
+class EnvironmentInspector(context: Context, private val diagnostics: DiagnosticSink = DiagnosticSink.NONE,
+    private val notifier: OrderNotifier = OrderNotifier(context)) {
     private val context = context.applicationContext
 
     /** Only public capability flags and transport categories; no network or device identifiers. */
@@ -35,7 +37,7 @@ class EnvironmentInspector(context: Context, private val diagnostics: Diagnostic
             exactAlarmAllowed = Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
             notificationPermission = Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
             appNotificationsAllowed = notifications.areNotificationsEnabled(),
-            channelNotificationsAllowed = notifications.getNotificationChannel(OrderNotifier.FAILURE_CHANNEL)?.let { it.importance != NotificationManager.IMPORTANCE_NONE },
+            channelNotificationsAllowed = notifier.eventChannel(NotificationEvent.FAILURE)?.let { it.importance != NotificationManager.IMPORTANCE_NONE },
             batteryOptimizationExempt = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName),
             backgroundRestricted = Build.VERSION.SDK_INT >= 28 && context.getSystemService(ActivityManager::class.java).isBackgroundRestricted,
             network = safeNetwork(network))
@@ -49,7 +51,7 @@ class EnvironmentInspector(context: Context, private val diagnostics: Diagnostic
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         val exact = Build.VERSION.SDK_INT < 31 || alarm.canScheduleExactAlarms()
         val notificationAllowed = notifications.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
-        val failureChannel = notifications.getNotificationChannel(OrderNotifier.FAILURE_CHANNEL)
+        val failureChannel = notifier.eventChannel(NotificationEvent.FAILURE)
         val channelBlocked = failureChannel?.importance == NotificationManager.IMPORTANCE_NONE
         val backgroundRestricted = Build.VERSION.SDK_INT >= 28 && activity.isBackgroundRestricted
         val batteryExempt = power.isIgnoringBatteryOptimizations(context.packageName)
@@ -68,7 +70,11 @@ class EnvironmentInspector(context: Context, private val diagnostics: Diagnostic
         return listOf(
             EnvironmentStatus("exact", "정확 알람", if (exact) "확인됨" else "차단", if (exact) "OS가 지정 시각의 알람 등록을 허용합니다. 서버 접수 시각을 보장하지 않습니다." else "시각 예약을 등록할 수 없습니다. 자동실행 ON 설정은 유지됩니다.", !exact),
             EnvironmentStatus("notifications", "알림 권한", if (notificationAllowed) "확인됨" else "차단", if (notificationAllowed) "앱 알림이 허용되어 있습니다." else "진행·결과 알림이 화면에 보이지 않을 수 있습니다.", false),
-            EnvironmentStatus("channel", "실패 알림 채널", when { channelBlocked -> "차단"; failureChannel == null -> "확인하지 못함"; failureChannel.sound == null || failureChannel.importance < NotificationManager.IMPORTANCE_HIGH -> "주의"; else -> "확인됨" }, "소리·진동과 방해금지 정책은 Android 및 사용자의 채널 설정을 따릅니다."),
+            EnvironmentStatus("channel", "실패 알림 채널", when {
+                channelBlocked -> "차단"
+                failureChannel == null -> "시험 필요"
+                else -> "허용"
+            }, if (failureChannel == null) "알림에서 실패 알림을 시험해 주세요." else "최근 사용한 실패 알림 채널입니다. 소리와 진동은 알림 시험으로 확인하세요."),
             EnvironmentStatus("battery", "주문 전 사전 준비", if (batteryExempt) "확인됨" else "주의", if (batteryExempt) "표준 배터리 최적화 면제입니다. 신청 2분 전 준비를 사용할 수 있으나 제조사 절전 제한까지 확인한 것은 아닙니다." else "배터리 제한 해제가 필요합니다. 면제하지 않으면 신청 시각에 준비를 시작합니다. 제조사 절전 제한은 별도 확인이 필요합니다."),
             EnvironmentStatus("background", "앱 백그라운드 제한", if (backgroundRestricted) "차단" else "확인됨", if (backgroundRestricted) "Android가 앱 백그라운드 작업을 제한하고 있습니다." else "표준 API에서 앱별 백그라운드 제한은 발견되지 않았습니다.", backgroundRestricted),
             EnvironmentStatus("data", "데이터 절약", if (dataBlocked) "차단" else "확인됨", if (dataBlocked) "현재 종량제 네트워크에서 백그라운드 데이터가 제한됩니다." else "현재 네트워크의 데이터 절약 차단은 발견되지 않았습니다.", dataBlocked),
@@ -92,7 +98,7 @@ class EnvironmentInspector(context: Context, private val diagnostics: Diagnostic
         val target = when (key) {
             "exact" -> if (Build.VERSION.SDK_INT >= 31) Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri) else appDetails(packageUri)
             "notifications" -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            "channel" -> Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).putExtra(Settings.EXTRA_CHANNEL_ID, OrderNotifier.FAILURE_CHANNEL)
+            "channel" -> notifier.notificationSettingsIntent(NotificationEvent.FAILURE)
             "data" -> Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, packageUri)
             "power" -> Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)
             "network" -> Intent(Settings.ACTION_WIRELESS_SETTINGS)

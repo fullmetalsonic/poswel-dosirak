@@ -37,8 +37,6 @@ import java.net.URI
 internal class WebCapture(private val view: WebView, private val unsupported: () -> Unit,
     private val diagnostics: DiagnosticController = AndroidDiagnosticProvider.get(view.context)) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val supported = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) &&
-        WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
     private var script: ScriptHandler? = null
     private var bridgeInstalled = false
     @Volatile private var closed = false
@@ -60,8 +58,9 @@ internal class WebCapture(private val view: WebView, private val unsupported: ()
     }
 
     init {
-        if (supported) {
-            runCatching {
+        runCatching {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) &&
+                WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                 WebViewCompat.addWebMessageListener(view, bridgeName, ORIGINS) { _, message, sourceOrigin, isMainFrame, _ ->
                     runCatching {
                         if (message.type == WebMessageCompat.TYPE_STRING) receive(message.data, sourceOrigin, isMainFrame)
@@ -110,17 +109,20 @@ internal class WebCapture(private val view: WebView, private val unsupported: ()
             missingBeforeRecorded = false
             observedSegmentId = null
             invalidate()
-            runCatching { script?.remove() }
-            script = null
+            removeScript()
             unsupportedRecorded = false
             return
         }
-        if (!supported || !bridgeInstalled) {
+        if (!bridgeInstalled) {
             recordUnsupported()
             return
         }
         if (script == null) {
-            script = runCatching { WebViewCompat.addDocumentStartJavaScript(view, scriptText, ORIGINS) }.getOrNull()
+            script = runCatching {
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+                    WebViewCompat.addDocumentStartJavaScript(view, scriptText, ORIGINS)
+                else null
+            }.getOrNull()
             if (script == null) {
                 recordUnsupported()
                 return
@@ -141,7 +143,9 @@ internal class WebCapture(private val view: WebView, private val unsupported: ()
         gate.activate(token!!, page)
         // Also installs on an already-open document when the user enables collection there.
         // No HTTP request, credential read, form operation, or site handler is invoked.
-        view.evaluateJavascript("$scriptText\n;window.$controlName && window.$controlName(\"$token\");", null)
+        runCatching {
+            view.evaluateJavascript("$scriptText\n;window.$controlName && window.$controlName(\"$token\");", null)
+        }.onFailure { invalidate(); recordUnsupported() }
     }
 
     private fun invalidate() {
@@ -249,9 +253,19 @@ internal class WebCapture(private val view: WebView, private val unsupported: ()
         closed = true
         invalidate()
         scope.cancel()
-        runCatching { script?.remove() }
+        removeScript()
+        if (bridgeInstalled) runCatching {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
+                WebViewCompat.removeWebMessageListener(view, bridgeName)
+        }
+    }
+
+    private fun removeScript() {
+        val installed = script ?: return
         script = null
-        if (bridgeInstalled) runCatching { WebViewCompat.removeWebMessageListener(view, bridgeName) }
+        runCatching {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) installed.remove()
+        }
     }
 
     private companion object {

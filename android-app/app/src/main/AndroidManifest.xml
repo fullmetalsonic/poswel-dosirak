@@ -15,6 +15,7 @@
     <application
         android:name=".LunchApplication"
         android:allowBackup="false"
+        android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="포스웰 도시락 예약"

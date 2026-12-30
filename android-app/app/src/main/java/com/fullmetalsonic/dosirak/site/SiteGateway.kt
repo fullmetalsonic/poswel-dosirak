@@ -17,6 +17,9 @@ data class CheckoutSnapshot(
     val date: LocalDate, val quantity: Int, val unitPrice: Long, val total: Long,
     val accountId: String, val temporaryId: String, val fields: Map<String, List<String>>
 ) {
+    // Identity-only replay marker. The long-lived client must not retain submitted form fields.
+    @Transient internal var submittedBy: Any? = null
+
     override fun toString(): String = "CheckoutSnapshot(date=$date, quantity=$quantity, unitPrice=$unitPrice, total=$total, fields=[redacted])"
 }
 

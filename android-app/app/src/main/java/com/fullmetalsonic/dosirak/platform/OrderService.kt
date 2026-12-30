@@ -47,6 +47,8 @@ class OrderService : Service() {
         val generation = if (intent?.hasExtra(EXTRA_GENERATION) == true) intent.getLongExtra(EXTRA_GENERATION, -1L) else null
         val key = AlarmDispatchGuard.key(date, generation)
         val flightToken = intent?.getStringExtra(EXTRA_FLIGHT_TOKEN)
+        // A redelivery must not release the live claim or restart its foreground service.
+        if (AlarmDispatchGuard.ownsToken(flightToken, activeToken, queue.map { it.token })) return START_NOT_STICKY
         if (getSystemService(UserManager::class.java).isUserUnlocked) {
             diagnostics = runCatching { AndroidDiagnosticProvider.get(this).safe() }.getOrDefault(DiagnosticSink.NONE)
         }
@@ -60,12 +62,12 @@ class OrderService : Service() {
             flightToken?.let { ProcessFlightExecution.registry.release(it) }
             diagnostics.safeRecord(DiagnosticEvent(DiagnosticEventType.SERVICE_FINISHED, DiagnosticStage.SERVICE,
                 DiagnosticResult.BLOCKED, date = date, generation = generation))
-            stopSelf(startId)
+            if (activeToken == null && queue.isEmpty()) stopSelf(startId)
             return START_NOT_STICKY
         }
-        val notification = OrderNotifier(this, diagnostics = diagnostics).foreground(key.date)
         var foregroundApiReturned = false
         try {
+            val notification = OrderNotifier(this, diagnostics = diagnostics).foreground(key.date)
             diagnostics.runtimeDetail { SafeDetailObservation(DetailKind.NOTIFICATION,
                 stage = DiagnosticStage.SERVICE, result = DiagnosticResult.IN_FLIGHT) }
             if (Build.VERSION.SDK_INT >= 29) startForeground(OrderNotifier.FOREGROUND_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -84,9 +86,9 @@ class OrderService : Service() {
             diagnostics.safeRecord(DiagnosticEvent(DiagnosticEventType.SERVICE_FINISHED, DiagnosticStage.SERVICE,
                 DiagnosticResult.FAILED, date = key.date, generation = key.generation))
             ReservationScheduler.finishFlight(this, flightToken)
-            OrderNotifier(this, diagnostics = diagnostics).blocked("예약 처리 서비스를 시작하지 못했습니다. 주문내역을 확인하세요.")
+            runCatching { OrderNotifier(this, diagnostics = diagnostics).blocked("예약 처리 서비스를 시작하지 못했습니다. 주문내역을 확인하세요.") }
             runCatching { RuntimeProvider.get(this).scheduler.reschedule() }
-            stopSelf(startId)
+            if (activeToken == null && queue.isEmpty()) stopSelf(startId)
             return START_NOT_STICKY
         }
         if (AlarmDispatchGuard.shouldEnqueue(key, activeKey, queue.map { it.key })) queue.addLast(PendingOrder(key, flightToken, reference))
@@ -108,7 +110,7 @@ class OrderService : Service() {
         activeReference = task.reference
         running = scope.launch(DiagnosticRun.contextElement(task.reference.runId)) {
             diagnostics.runtimeDetail { SafeDetailObservation(DetailKind.ENVIRONMENT, stage = DiagnosticStage.SERVICE,
-                environment = EnvironmentInspector(this@OrderService).safeObservation()) }
+                environment = RuntimeProvider.get(this@OrderService).environment.safeObservation()) }
             diagnostics.safeRecord(DiagnosticEvent(DiagnosticEventType.SERVICE_STARTED, DiagnosticStage.SERVICE,
                 DiagnosticResult.IN_FLIGHT, date = task.key.date, generation = task.key.generation))
             try {

@@ -51,7 +51,7 @@ class OrderNotifier(context: Context,
         override fun notify(id: Int, notification: Notification) = manager.notify(id, notification)
         override fun cancel(id: Int) = manager.cancel(id)
     }
-    private val channelHistory = this.context.getSharedPreferences("notification_channel_profiles", Context.MODE_PRIVATE)
+    private val channelHistory by lazy { this.context.getSharedPreferences("notification_channel_profiles", Context.MODE_PRIVATE) }
     private val lastBlockedChannels = ConcurrentHashMap<NotificationEvent, String>()
 
     init { ensureProgressChannel() }
@@ -95,7 +95,17 @@ class OrderNotifier(context: Context,
     }
 
     fun blocked(message: String) {
+        if (!context.getSystemService(android.os.UserManager::class.java).isUserUnlocked) {
+            lockedNotice(message)
+            return
+        }
         deliverEvent(NotificationEvent.FAILURE, BLOCKED_ID, "예약 실행 확인 필요", message)
+    }
+
+    // Credential-encrypted preferences and the account database are unavailable during direct boot.
+    internal fun lockedNotice(message: String) {
+        post(BLOCKED_ID, builder(PROGRESS_CHANNEL, "예약 실행 확인 필요", message)
+            .setAutoCancel(true).setCategory(Notification.CATEGORY_ERROR).build())
     }
 
     fun test(event: NotificationEvent, preferences: NotificationPreferences, sound: FailureSoundRequest? = null): NotificationTestCode =
@@ -110,11 +120,19 @@ class OrderNotifier(context: Context,
 
     fun notificationsAllowed(): Boolean = runCatching { delivery.enabled() && permissionGranted() }.getOrDefault(false)
 
-    fun notificationSettingsIntent(event: NotificationEvent): Intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        .putExtra(Settings.EXTRA_CHANNEL_ID, blockingChannel(event) ?: lastBlockedChannels[event]?.takeIf {
-            delivery.channel(it)?.importance == NotificationManager.IMPORTANCE_NONE
-        } ?: channelHistory.getString(event.name, null) ?: legacyChannel(event))
+    internal fun eventChannel(event: NotificationEvent): NotificationChannel? {
+        val id = blockingChannel(event) ?: channelHistory.getString(event.name, null) ?: legacyChannel(event)
+        return delivery.channel(id)
+    }
+
+    fun notificationSettingsIntent(event: NotificationEvent): Intent {
+        val channel = eventChannel(event)
+        return if (channel == null) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        else Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, channel.id)
+    }
 
     private fun deliverEvent(event: NotificationEvent, id: Int, title: String, message: String, date: LocalDate? = null,
         preferences: NotificationPreferences? = null, soundRequest: FailureSoundRequest? = null,
@@ -310,6 +328,6 @@ class OrderNotifier(context: Context,
         private const val BLOCKED_ID = 102
         private const val RESULT_ID = 10_000
         private const val TEST_ID = 103
-        private const val REMINDER_ID = 105
+        private const val REMINDER_ID = 107
     }
 }

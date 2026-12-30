@@ -31,6 +31,14 @@ class VersionCheckerTest {
         server.enqueue(MockResponse().setResponseCode(status).setBody(body))
     }
 
+    @Test fun oversizedChunkedMetadataCannotOfferAnUpdate() {
+        server.enqueue(MockResponse().setChunkedBody(release() + " ".repeat(1_048_576), 8192))
+        val status = checker.check("0.1.5")
+        assertFalse(status.available)
+        assertTrue(status.message.contains("너무 큽니다"))
+        assertEquals(1, server.requestCount)
+    }
+
     @Test fun newerStableReleaseShowsVersionAndReleasePageWithoutApkClaim() {
         enqueue()
         val result = checker.check("0.1.5")

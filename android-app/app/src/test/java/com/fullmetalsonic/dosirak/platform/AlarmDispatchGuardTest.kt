@@ -10,6 +10,13 @@ import java.time.LocalDate
 class AlarmDispatchGuardTest {
     private val date = LocalDate.of(2026, 10, 9)
 
+    @Test fun repeatedStartCannotReleaseAnActiveOrQueuedFlight() {
+        assertTrue(AlarmDispatchGuard.ownsToken("active", "active", emptyList()))
+        assertTrue(AlarmDispatchGuard.ownsToken("queued", "active", listOf("queued")))
+        assertFalse(AlarmDispatchGuard.ownsToken(null, null, emptyList()))
+        assertFalse(AlarmDispatchGuard.ownsToken("fresh", "active", listOf("queued")))
+    }
+
     @Test fun onlyCurrentGenerationCanDispatch() {
         assertTrue(AlarmDispatchGuard.isCurrent(7L, 7L))
         assertFalse(AlarmDispatchGuard.isCurrent(6L, 7L))

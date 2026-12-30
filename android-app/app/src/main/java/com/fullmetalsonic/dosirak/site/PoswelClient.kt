@@ -20,7 +20,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.Clock
 import java.time.ZoneId
-import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.concurrent.CancellationException
 import java.util.concurrent.TimeUnit
@@ -37,7 +36,6 @@ class PoswelClient(
     private val transport = client.newBuilder().retryOnConnectionFailure(false)
         .followRedirects(false).followSslRedirects(false)
         .authenticator(Authenticator.NONE).proxyAuthenticator(Authenticator.NONE).build()
-    private val submitted = Collections.newSetFromMap(IdentityHashMap<CheckoutSnapshot, Boolean>())
     private data class PreparedCheckout(val snapshot: CheckoutSnapshot, val time: LocalTime)
     private class LoadedMenu(
         override val date: LocalDate, override val quantity: Int, override val generation: Long,
@@ -310,7 +308,7 @@ class PoswelClient(
         observe(DiagnosticEventType.SUBMIT_FINISHED, DiagnosticStage.SUBMISSION) { submitChecked(checkout, beforeMutation) }
 
     private fun submitChecked(checkout: CheckoutSnapshot, beforeMutation: () -> Unit): SubmitReceipt {
-        if (submitted.contains(checkout)) throw SiteException("ALREADY_SUBMITTED", "이미 제출을 시도한 신청정보입니다.", true)
+        if (checkout.submittedBy === menuOwner) throw SiteException("ALREADY_SUBMITTED", "이미 제출을 시도한 신청정보입니다.", true)
         val saved = prepared[checkout] ?: throw SiteException("CHECKOUT_UNVERIFIED", "이 연결에서 검증한 신청정보가 아닙니다.")
         if (saved.snapshot != checkout) throw SiteException("CHECKOUT_UNVERIFIED", "이 연결에서 검증한 신청정보가 일치하지 않습니다.")
         if (checkout.date != LocalDate.now(clock)) throw SiteException("DATE_NOT_TODAY", "신청 날짜가 지나 제출을 중단했습니다.")
@@ -321,7 +319,7 @@ class PoswelClient(
         val result = post("/togobox/order.reg.php", checkout.fields, true) {
             beforeMutation()
             purchaseGuard(checkout.date, saved.time)
-            submitted.add(checkout)
+            checkout.submittedBy = menuOwner
             prepared.remove(checkout)
             diagnostics.safeRecord(DiagnosticEvent(DiagnosticEventType.SUBMIT_STARTED, DiagnosticStage.SUBMISSION,
                 DiagnosticResult.STARTED, date = checkout.date, quantity = checkout.quantity, amount = checkout.total, submissionPossible = true))

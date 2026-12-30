@@ -12,6 +12,13 @@ import java.time.Instant
 
 class OrderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            ReservationScheduler.ACTION_ORDER, ReservationScheduler.ACTION_PREPARE,
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_USER_UNLOCKED,
+            Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+            android.app.AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> Unit
+            else -> return
+        }
         withRuntimeDiagnosticRun(RuntimeDiagnosticReference.from(intent)) { receiveObserved(context, intent) }
     }
 

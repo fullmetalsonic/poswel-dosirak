@@ -45,6 +45,52 @@ class OrderNotifierTest {
     private val context: Context get() = TestContext(InstrumentationRegistry.getInstrumentation().targetContext)
     private val date = LocalDate.of(2026, 10, 9)
 
+    @Test fun lockedBootNoticeNeverOpensCredentialStorage() {
+        val locked = object : ContextWrapper(context) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = error("locked")
+        }
+        val delivery = FakeDelivery()
+        val notifier = OrderNotifier(locked, { error("locked database") }, delivery)
+        notifier.lockedNotice("잠금 해제 필요")
+        val note = delivery.notifications.single().second
+        assertEquals(OrderNotifier.PROGRESS_CHANNEL, note.channelId)
+        assertEquals(Notification.VISIBILITY_PRIVATE, note.visibility)
+        delivery.appEnabled = false
+        notifier.lockedNotice("잠금 해제 필요")
+        assertEquals(1, delivery.notifications.size)
+    }
+
+    @Test fun unexpectedBroadcastCannotOpenStorageOrReschedule() {
+        val receiver = OrderReceiver()
+        val unusable = ContextWrapper(null)
+        receiver.onReceive(unusable, android.content.Intent())
+        receiver.onReceive(unusable, android.content.Intent("unrelated"))
+    }
+
+    @Test fun failureTestCannotReplaceReminderAndInspectorFollowsRealChannel() {
+        val delivery = FakeDelivery()
+        val ctx = context
+        val notifier = OrderNotifier(ctx, { AppSettings() }, delivery,
+            audioStart = { _, _, _, _ -> FailureAudioStart.REQUESTED }, audioStreamVolume = { 5 })
+        val inspector = EnvironmentInspector(ctx, notifier = notifier)
+        fun state() = inspector.inspect().single { it.key == "channel" }.status
+        assertEquals("시험 필요", state())
+        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, notifier.notificationSettingsIntent(NotificationEvent.FAILURE).action)
+        notifier.passwordReminder()
+        assertEquals(NotificationTestCode.SENT, notifier.test(NotificationEvent.FAILURE, NotificationPreferences()))
+        val (reminder, failure) = delivery.notifications
+        assertNotEquals(reminder.first, failure.first)
+        val id = failure.second.channelId
+        assertTrue(id.endsWith("_audio"))
+        assertEquals("허용", state())
+        assertEquals(true, inspector.safeObservation().channelNotificationsAllowed)
+        delivery.channels[id] = NotificationChannel(id, "blocked", NotificationManager.IMPORTANCE_NONE)
+        assertEquals("차단", state())
+        assertEquals(false, inspector.safeObservation().channelNotificationsAllowed)
+        assertEquals(id, notifier.notificationSettingsIntent(NotificationEvent.FAILURE).getStringExtra(Settings.EXTRA_CHANNEL_ID))
+    }
+
     @Test fun reminderIsSeparateFromOrderResultsAndRespectsNotificationPermission() {
         val delivery = FakeDelivery()
         val notifier = OrderNotifier(context, { error("no order settings") }, delivery)
