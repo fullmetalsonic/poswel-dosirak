@@ -27,6 +27,45 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Local intercepted fixtures only. Never opens the real network or app diagnostic storage. */
 @RunWith(AndroidJUnit4::class)
 class WebCaptureBridgeTest {
+    @Test fun reminderIsObservedWithoutPressingButtons() {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val diagnostics = FixtureDiagnostics()
+        lateinit var view: WebView
+        lateinit var capture: WebCapture
+        val finished = CountDownLatch(1)
+        instrument.runOnMainSync {
+            view = WebView(instrument.targetContext)
+            view.settings.javaScriptEnabled = true
+            view.settings.blockNetworkLoads = true
+            capture = WebCapture(view, {}, diagnostics)
+            view.webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
+                    WebResourceResponse("text/html", "UTF-8", """<title>untouched</title>
+                        <button onclick="document.title='clicked'">90일 뒤에 변경하기</button>PRIVATE_NAME""".byteInputStream())
+                override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = capture.pageStarted(url)
+                override fun onPageFinished(view: WebView, url: String) {
+                    capture.pageFinished(url)
+                    view.evaluateJavascript("document.title", { if (it == "\"untouched\"") finished.countDown() })
+                }
+            }
+            view.loadUrl("https://dosirak.poswel.co.kr/")
+        }
+        try {
+            assertTrue(finished.await(10,TimeUnit.SECONDS))
+            instrument.runOnMainSync {
+                val url = requireNotNull(view.url)
+                assertEquals("https://dosirak.poswel.co.kr/", url)
+                assertNotNull(PasswordReminder.detect("비밀번호 변경 90일 PRIVATE_VALUE", ReminderSurface.WEB_CONFIRM))
+                assertFalse(capture.reminder("https://example.org/", "90일 뒤에 변경하기", ReminderSurface.WEB_CONFIRM))
+                assertTrue(capture.reminder(url, "비밀번호 변경 90일 PRIVATE_VALUE", ReminderSurface.WEB_CONFIRM))
+                capture.jsAlert(url,"90일 뒤에 변경하기")
+            }
+            val surfaces = diagnostics.details.mapNotNull { it.reminder?.surface }
+            assertTrue(surfaces.toString(), surfaces.containsAll(listOf(ReminderSurface.WEB_DOCUMENT,ReminderSurface.WEB_CONFIRM,ReminderSurface.WEB_ALERT)))
+            assertFalse(diagnostics.details.toString().contains("PRIVATE"))
+        } finally { instrument.runOnMainSync { capture.close(); view.stopLoading(); view.destroy() } }
+    }
+
     @Test fun alertRedirectAndCancelReloadKeepTypedHistoryWithoutReplayingRequests() {
         assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) &&
             WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
@@ -175,11 +214,14 @@ class WebCaptureBridgeTest {
                     WebResourceResponse("text/html", "UTF-8", """<html><body><form id="testForm" method="POST" action="/togobox/order.reg.php"><input name="private" value="PRIVATE_ADDRESS"></form></body></html>""".byteInputStream())
                 override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                     capture.pageStarted()
-                    if (url.endsWith("/togobox/order.reg.php")) navigated.countDown()
+                    // Keep the fixture alive until the local navigation and queued probes finish.
                 }
                 override fun onPageFinished(view: WebView, url: String) {
                     capture.pageFinished(url)
                     if (url.endsWith("/order.info.php")) loaded.countDown()
+                    if (url.endsWith("/togobox/order.reg.php")) {
+                        view.evaluateJavascript("document.readyState") { navigated.countDown() }
+                    }
                 }
             }
             view.loadUrl("https://dosirak.poswel.co.kr/order.info.php")

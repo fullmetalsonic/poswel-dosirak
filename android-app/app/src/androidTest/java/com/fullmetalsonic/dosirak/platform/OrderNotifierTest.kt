@@ -45,6 +45,20 @@ class OrderNotifierTest {
     private val context: Context get() = TestContext(InstrumentationRegistry.getInstrumentation().targetContext)
     private val date = LocalDate.of(2026, 10, 9)
 
+    @Test fun reminderIsSeparateFromOrderResultsAndRespectsNotificationPermission() {
+        val delivery = FakeDelivery()
+        val notifier = OrderNotifier(context, { error("no order settings") }, delivery)
+        notifier.passwordReminder()
+        val (id, note) = delivery.notifications.single()
+        assertNotEquals(OrderNotifier.FOREGROUND_ID, id)
+        assertEquals("password_reminder", note.channelId)
+        assertTrue(note.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("주문내역"))
+        assertEquals(Notification.VISIBILITY_PRIVATE, note.visibility)
+        delivery.appEnabled = false
+        notifier.passwordReminder()
+        assertEquals(1, delivery.notifications.size)
+    }
+
     @Test fun uncertainOrderLogsActualBlockedNotificationOutcomeWithoutRawMessage() {
         val events = mutableListOf<Pair<String?, DiagnosticEvent>>()
         val delivery = FakeDelivery().apply { appEnabled = false }

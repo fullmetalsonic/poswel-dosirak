@@ -209,6 +209,11 @@ fun PoswelWebView(path: String, busy: Boolean, request: Int = 0, modifier: Modif
                 return super.onJsAlert(view, url, message, result)
             }
 
+            override fun onJsConfirm(view: WebView, url: String, message: String, result: android.webkit.JsResult): Boolean {
+                runCatching { detailCaptures[view]?.reminder(url, message, com.fullmetalsonic.dosirak.diagnostics.ReminderSurface.WEB_CONFIRM) }
+                return super.onJsConfirm(view, url, message, result)
+            }
+
             override fun onPermissionRequest(request: PermissionRequest) { request.deny() }
 
             override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {

@@ -112,7 +112,8 @@ internal class DiagnosticStore(
     private val elapsedMillis: () -> Long = { System.nanoTime() / 1_000_000 },
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val byteLimit: Int = DEFAULT_BYTE_LIMIT,
-    private val retentionMillis: Long = DEFAULT_RETENTION_MILLIS
+    private val retentionMillis: Long = DEFAULT_RETENTION_MILLIS,
+    private val onReminder: () -> Unit = {}
 ) : DiagnosticController {
     private data class SavedEvent(val schema: Int, val appVersion: String, val runId: String, val utc: String,
         val epochMillis: Long, val elapsedMillis: Long, val event: DiagnosticEvent)
@@ -333,6 +334,7 @@ internal class DiagnosticStore(
                         runCatching { disk.clearArchives() }, runCatching { disk.clearCache() })
                     check(deleted.all { it.isSuccess })
                     saved = emptyList()
+                    notifiedRuns.clear()
                     accountedStorageDrops = 0
                     accountedCorruptDrops = 0
                     restoredQueueDrops = true
@@ -434,10 +436,15 @@ internal class DiagnosticStore(
     }
 
     private fun drainEvents() { repeat(128) { write(events.tryReceive().getOrNull() ?: return) } }
+    private val notifiedRuns = linkedSetOf<String>()
     private fun writeDetail(queued: QueuedDetail) {
         if (!synchronized(lock) { enabled && detailEnabled && !paused && queued.epoch == detailEpoch }) return
         try {
             val appended = journal.append(queued.event)
+            if (appended && queued.event.observation.reminder != null && notifiedRuns.add(queued.event.runId)) {
+                if (notifiedRuns.size > 32) notifiedRuns.remove(notifiedRuns.first())
+                runCatching { onReminder() }
+            }
             syncDetailCounts()
             update { it.copy(detailBytes = journal.bytes, error = if (appended) it.error else DiagnosticStorageError.WRITE) }
         } catch (_: Exception) {

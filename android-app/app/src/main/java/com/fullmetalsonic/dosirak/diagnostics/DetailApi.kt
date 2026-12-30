@@ -79,7 +79,7 @@ data class SafeDetailObservation(val kind: DetailKind, val route: DiagnosticRout
     val notificationEvent: DiagnosticNotificationEvent? = null, val apiReturned: Boolean? = null,
     val history: SafeHistoryStructure? = null, val source: DetailSource? = null,
     val webPhase: DetailWebPhase? = null, val siteAlert: DetailSiteAlert? = null,
-    val historyScope: DetailHistoryScope? = null)
+    val historyScope: DetailHistoryScope? = null, val reminder: PasswordReminder? = null)
 
 fun DiagnosticSink.safeDetail(capture: DetailCapture?, detail: SafeDetailObservation) {
     if (capture != null) try { recordDetail(capture, detail) } catch (_: Throwable) { }

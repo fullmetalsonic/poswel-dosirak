@@ -48,7 +48,8 @@ object AndroidDiagnosticProvider {
                 }.commit()
             },
             version,
-            elapsedMillis = SystemClock::elapsedRealtime
+            elapsedMillis = SystemClock::elapsedRealtime,
+            onReminder = { com.fullmetalsonic.dosirak.platform.OrderNotifier(context).passwordReminder() }
         )
     }
 }

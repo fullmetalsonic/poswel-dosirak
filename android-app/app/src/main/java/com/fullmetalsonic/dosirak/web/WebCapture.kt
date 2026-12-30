@@ -1,6 +1,8 @@
 package com.fullmetalsonic.dosirak.web
 
 import android.net.Uri
+import com.fullmetalsonic.dosirak.diagnostics.PasswordReminder
+import com.fullmetalsonic.dosirak.diagnostics.ReminderSurface
 import android.webkit.WebView
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
@@ -78,8 +80,24 @@ internal class WebCapture(private val view: WebView, private val unsupported: ()
     }
 
     fun pageFinished(url: String) {
-        if (url != view.url || !WebCaptureDecoder.trustedPage(url)) return
+        if (closed || url != view.url || !WebCaptureDecoder.trustedPage(url)) return
         finishedPage = url
+        if (enabled()) runCatching {
+            val observation = diagnostics.captureDetail(runId) ?: return@runCatching
+            val generation = lifecycle.generation
+            view.evaluateJavascript(REMINDER_PROBE) { flags ->
+                runCatching {
+                    if (!closed && generation == lifecycle.generation && diagnostics.isDetailCaptureCurrent(observation)) {
+                        val message = when (flags) {
+                            "2" -> "90일 뒤에 변경하기"
+                            "1" -> "비밀번호 변경 90일"
+                            else -> null
+                        }
+                        if (message != null) reminder(url, message, ReminderSurface.WEB_DOCUMENT)
+                    }
+                }
+            }
+        }
         refresh()
     }
 
@@ -168,6 +186,22 @@ internal class WebCapture(private val view: WebView, private val unsupported: ()
             }))
     }
 
+    fun reminder(url: String, message: String, surface: ReminderSurface): Boolean {
+        if (closed || !enabled() || url != view.url || !WebCaptureDecoder.trustedPage(url)) return false
+        val active = diagnostics.captureDetail(runId) ?: return false
+        val hint = PasswordReminder.detect(message, surface) ?: return false
+        val route = when (WebCaptureLifecycle.path(url)) {
+            "/", "/index.php" -> DiagnosticRoute.HOME
+            "/login.check.php" -> DiagnosticRoute.LOGIN
+            "/mod.pass.php" -> DiagnosticRoute.PROFILE
+            else -> DiagnosticRoute.OTHER
+        }
+        diagnostics.safeDetail(active, SafeDetailObservation(DetailKind.BUSINESS, route = route,
+            stage = DiagnosticStage.WEB, source = DetailSource.WEB_OBSERVED, reminder = hint,
+            coverage = DetailCoverage.PARTIAL, omissions = setOf(DetailOmission.MESSAGE_OMITTED)))
+        return true
+    }
+
     /** Log only. The caller must preserve WebChromeClient's original dialog handling. */
     fun jsAlert(url: String?, message: String?) {
         if (closed || !enabled()) return
@@ -176,6 +210,7 @@ internal class WebCapture(private val view: WebView, private val unsupported: ()
             lifecycle.resetObservations(); missingBeforeRecorded = false
         }
         observedSegmentId = active.captureSegmentId
+        if (url != null && message != null && reminder(url, message, ReminderSurface.WEB_ALERT)) return
         val matched = lifecycle.alert(url, view.url, message) ?: return
         diagnostics.safeDetail(active, SafeDetailObservation(DetailKind.BUSINESS,
             route = if (matched == DetailSiteAlert.CANCEL_COMPLETED) DiagnosticRoute.CANCELLATION else DiagnosticRoute.SUBMISSION,
@@ -210,8 +245,9 @@ internal class WebCapture(private val view: WebView, private val unsupported: ()
                 route = DiagnosticRoute.HISTORY, stage = DiagnosticStage.WEB, coverage = DetailCoverage.NOT_REACHED,
                 webPhase = phase, generation = lifecycle.generation, source = DetailSource.WEB_OBSERVED))
         }
-        invalidate()
+        // Do not enqueue another script while the host is destroying this WebView.
         closed = true
+        invalidate()
         scope.cancel()
         runCatching { script?.remove() }
         script = null
@@ -219,6 +255,17 @@ internal class WebCapture(private val view: WebView, private val unsupported: ()
     }
 
     private companion object {
+        private const val REMINDER_PROBE = """(function(){
+            var body=document.body;if(!body)return 0;
+            var walk=document.createTreeWalker(body,4),node,txt='';
+            for(var i=0;i<500 && txt.length<32768 && (node=walk.nextNode());i++){
+                if(!/^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT)$/.test(node.parentNode.nodeName))
+                    txt+=node.data.slice(0,1024);
+            }
+            txt=txt.replace(/\s+/g,' ');
+            if(txt.includes('90일 뒤에 변경하기'))return 2;
+            return /비밀번호.{0,32}변경/.test(txt)&&/90일/.test(txt)?1:0;
+        })()"""
         val ORIGINS = setOf("https://dosirak.poswel.co.kr")
     }
 }

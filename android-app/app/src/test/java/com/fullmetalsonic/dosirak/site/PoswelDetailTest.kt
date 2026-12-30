@@ -59,6 +59,37 @@ class PoswelDetailTest {
         throw AssertionError("Expected $code")
     }
 
+    @Test fun loginReminderOnAndOffKeepRequestOrderAndFailureWithoutFollowingActions() {
+        val warning = """<form method='post' action='/PRIVATE_PATH'><button onclick="fetch('PRIVATE_TOKEN')">90일 뒤에 변경하기</button>
+            <input type=password value="PRIVATE_PASSWORD"></form><script>confirm('비밀번호 변경 PRIVATE_NAME')</script>"""
+        for (enabled in listOf(false, true)) {
+            val sink = Sink(enabled)
+            enqueue(fixture("login")); enqueue(warning); enqueue(warning)
+            failure("LOGIN_FAILED") { client(sink).ensureSession(Credentials("PRIVATE_UID","PRIVATE_PWD")) }
+            assertEquals(listOf("GET /","POST /login.check.php","GET /"), List(3) {
+                server.takeRequest().let { record -> record.method + " " + record.path }
+            })
+            val found = sink.observations.filter { it.second.reminder != null }
+            assertEquals(if (enabled) 2 else 0, found.size)
+            if (enabled) {
+                assertEquals(listOf(DiagnosticRoute.LOGIN,DiagnosticRoute.HOME),found.map { it.second.route })
+                val r = found.first().second.reminder!!
+                assertTrue(r.button && r.formPost && r.inlineHandler && r.ajaxCall && r.confirmCall && r.exactDelayText)
+                assertFalse(Gson().toJson(found).contains("PRIVATE"))
+            }
+        }
+        assertEquals(6, server.requestCount)
+    }
+
+    @Test fun reminderAloneDoesNotBlockAnAuthenticatedSession() {
+        val sink = Sink()
+        enqueue(fixture("main") + "<div>비밀번호 변경 안내 90일 뒤에 변경하기</div>")
+        client(sink).ensureSession(null)
+        assertEquals(1, server.requestCount)
+        assertTrue(sink.observations.any { it.second.reminder?.exactDelayText == true })
+        assertTrue(sink.observations.any { it.second.authenticated == true })
+    }
+
     @Test fun onAndOffHaveIdenticalCheckoutSubmitAndHistoryWithNoAdditionalRequests() {
         val snapshots = mutableListOf<CheckoutSnapshot>()
         val receipts = mutableListOf<SubmitReceipt>()

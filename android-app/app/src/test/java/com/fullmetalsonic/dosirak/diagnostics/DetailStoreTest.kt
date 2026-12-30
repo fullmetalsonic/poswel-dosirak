@@ -47,7 +47,9 @@ class DetailStoreTest {
         val dispatcher = Dispatcher()
         val disk = DiagnosticDisk(File(root, "analysis"), File(root, "analysis-share"))
         var now = 100_000L
-        val store = DiagnosticStore(disk, prefs, "1.1.1", { now }, { 123 }, dispatcher)
+        var alerts = 0
+        val store = DiagnosticStore(disk, prefs, "1.1.1", { now }, { 123 }, dispatcher,
+            onReminder = { alerts++; error("notification unavailable") })
         fun <T> finish(block: suspend () -> T): T = runBlocking {
             withTimeout(5_000) {
                 val result = async(start = CoroutineStart.UNDISPATCHED) { block() }
@@ -67,6 +69,42 @@ class DetailStoreTest {
         .registerTypeAdapter(LocalDate::class.java, JsonSerializer<LocalDate> { value, _, _ -> JsonPrimitive(value.toString()) })
         .registerTypeAdapter(LocalDate::class.java, JsonDeserializer<LocalDate> { value, _, _ -> LocalDate.parse(value.asString) })
         .create()
+
+    @Test fun reminderSurvivesRotationAndClearRemovesIt() {
+        val f = Fixture(); f.enable()
+        val c = f.capture()
+        val hint = PasswordReminder.detect("PRIVATE_SECRET 비밀번호 변경 90일 뒤에 변경하기", ReminderSurface.RESPONSE)!!
+        val event = SafeDetailObservation(DetailKind.HTTP, route = DiagnosticRoute.LOGIN, reminder = hint, source = DetailSource.NATIVE)
+        repeat(2) { f.store.safeDetail(c,event) }
+        f.idle()
+        assertEquals(1,f.alerts)
+        val snapshot = requireNotNull(f.finish { f.store.snapshot() })
+        ZipFile(requireNotNull(f.finish { f.store.cacheSnapshot(snapshot) })).use { zip ->
+            fun read(name:String) = zip.getInputStream(zip.getEntry(name)).bufferedReader().readText()
+            assertTrue(read("summary.txt").contains("KST"))
+            assertTrue(read("checksums.sha256").contains("password-reminders.jsonl"))
+            val records = read("password-reminders.jsonl")
+            assertTrue(records.contains("exactDelayText") && records.contains(c.runId))
+            assertFalse(records.contains("PRIVATE"))
+        }
+        f.finish { f.store.clear() }
+        assertEquals(0L,f.store.status.value.detailBytes)
+        f.store.close()
+        val dir = temporary.newFolder()
+        val journal = DetailJournal(dir, diagnosticGson(), { 100_000 }, runCount = 2)
+        val special = saved(DiagnosticRun.newId()).copy(observation=event)
+        assertTrue(journal.append(special))
+        repeat(3) { assertTrue(journal.append(saved(DiagnosticRun.newId()))) }
+        journal.refresh()
+        assertTrue(File(dir, special.runId+".jsonl").exists())
+    }
+
+    @Test fun ordinaryPasswordFieldsAndUnrelatedDaysAreNotReminders() {
+        for (value in listOf("비밀번호 입력", "비밀번호 변경", "90일 영업", "비밀번호 찾기 · 변경 금액", "A".repeat(131072)+"90일 영업"))
+            assertNull(PasswordReminder.detect(value, ReminderSurface.RESPONSE))
+        assertTrue(PasswordReminder.detect("A".repeat(131072)+"90일 뒤에 변경하기", ReminderSurface.RESPONSE)!!.exactDelayText)
+        assertTrue(PasswordReminder.detect("비밀번호 변경 기한 만료"+"A".repeat(131072), ReminderSurface.WEB_CONFIRM)!!.truncated)
+    }
 
     @Test fun dependencyAcknowledgementRecreationAndFailClosedTransitions() {
         val f = Fixture()

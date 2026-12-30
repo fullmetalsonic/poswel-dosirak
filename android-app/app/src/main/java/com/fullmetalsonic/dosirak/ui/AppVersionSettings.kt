@@ -124,7 +124,7 @@ internal fun AnalysisSettings(state: UiState, onAction: (UiAction) -> Unit) {
     }
     if (confirmDetail && status.enabled) AlertDialog(onDismissRequest = { confirmDetail = false },
         title = { Text("상세분석 모드를 켤까요?") },
-        text = { Text("주문 관련 상세 자료를 기기에 기록합니다. 공유 시 함께 포함됩니다.") },
+        text = { Text("주문 과정과 비밀번호 변경 안내 감지 여부를 기록합니다. 로그를 공유하면 이 정보도 포함됩니다.") },
         confirmButton = { TextButton(onClick = {
             confirmDetail = false
             onAction(UiAction.SetDetailAnalysisEnabled(true))

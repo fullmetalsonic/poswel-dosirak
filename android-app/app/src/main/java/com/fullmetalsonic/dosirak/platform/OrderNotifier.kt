@@ -65,6 +65,16 @@ class OrderNotifier(context: Context,
         recordDelivery(outcome, null, date)
     }
 
+    internal fun passwordReminder() {
+        val channel = "password_reminder"
+        if (delivery.channel(channel) == null) {
+            delivery.create(NotificationChannel(channel, "비밀번호 변경 안내", NotificationManager.IMPORTANCE_DEFAULT))
+        }
+        post(REMINDER_ID, builder(channel, "비밀번호 변경 안내 감지",
+            "포스웰 주문내역을 확인하세요. 설정 → 앱 정보에서 로그를 저장할 수 있습니다.")
+            .setAutoCancel(true).setOnlyAlertOnce(true).build())
+    }
+
     fun clearProgress() {
         delivery.cancel(FOREGROUND_ID)
     }
@@ -300,5 +310,6 @@ class OrderNotifier(context: Context,
         private const val BLOCKED_ID = 102
         private const val RESULT_ID = 10_000
         private const val TEST_ID = 103
+        private const val REMINDER_ID = 105
     }
 }

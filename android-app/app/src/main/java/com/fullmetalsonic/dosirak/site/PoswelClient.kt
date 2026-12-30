@@ -401,7 +401,11 @@ class PoswelClient(
                     null -> DetailContentType.UNKNOWN
                     else -> DetailContentType.OTHER
                 }
+                val reminder = if (capture == null) null else runCatching {
+                    PasswordReminder.detect(html, ReminderSurface.RESPONSE)
+                }.getOrNull()
                 safeDiagnostics.safeDetail(capture, SafeDetailObservation(DetailKind.HTTP, route = route,
+                    reminder = reminder, source = if (reminder != null) DetailSource.NATIVE else null,
                     result = if (response.code in 200..299) DiagnosticResult.SUCCEEDED else DiagnosticResult.FAILED,
                     coverage = DetailCoverage.HTTP_ONLY, omissions = setOf(DetailOmission.STRUCTURE_NOT_EXTRACTED),
                     method = method, httpStatus = response.code, responseBytes = responseSize,

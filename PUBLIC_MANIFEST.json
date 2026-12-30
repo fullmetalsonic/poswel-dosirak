@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "packageName": "com.fullmetalsonic.dosirak",
-  "versionName": "1.2.6",
-  "versionCode": 25,
+  "versionName": "1.2.7",
+  "versionCode": 26,
   "variant": "release",
-  "generatedUtc": "2026-11-14T02:21:21.3691116Z",
+  "generatedUtc": "2026-12-30T06:19:05.7677674Z",
   "files": [
     {
       "path": "android-app/app/build.gradle.kts",
       "source": "android-app/app/build.gradle.kts",
-      "sha256": "4ae9184bc4382f537bc79071cbed8ce31da0fbf45896cf3aa60bdbc89da0a33e",
+      "sha256": "a03213f99fceb74a0a65c94f2e0258ec9da62e3ab197cd3efb293c48d314956d",
       "bytes": 3658
     },
     {
@@ -99,8 +99,8 @@
     {
       "path": "android-app/app/src/androidTest/java/com/fullmetalsonic/dosirak/platform/OrderNotifierTest.kt",
       "source": "android-app/app/src/androidTest/java/com/fullmetalsonic/dosirak/platform/OrderNotifierTest.kt",
-      "sha256": "58b7eca87fde9fb86a44365c9561d19ce0f48e408074d44d204432e7305a1304",
-      "bytes": 18394
+      "sha256": "809506733a09444091fb63176f5109d8c9a990f4a9132c9e86790362b6a17306",
+      "bytes": 19126
     },
     {
       "path": "android-app/app/src/androidTest/java/com/fullmetalsonic/dosirak/platform/SchedulerIntegrationTest.kt",
@@ -195,8 +195,8 @@
     {
       "path": "android-app/app/src/androidTest/java/com/fullmetalsonic/dosirak/web/WebCaptureBridgeTest.kt",
       "source": "android-app/app/src/androidTest/java/com/fullmetalsonic/dosirak/web/WebCaptureBridgeTest.kt",
-      "sha256": "1646d212a9d70c0259889d3b8dca11521e4a7ab40b04884f2ca00141c9f2279f",
-      "bytes": 15530
+      "sha256": "0677a1976038fe0061f516a17dbedf75e6c3e29bbc478a78de7d430220a49eda",
+      "bytes": 18216
     },
     {
       "path": "android-app/app/src/debug/AndroidManifest.xml",
@@ -219,8 +219,8 @@
     {
       "path": "android-app/app/src/main/assets/privacy.txt",
       "source": "android-app/app/src/main/assets/privacy.txt",
-      "sha256": "6ed59aecc19bad3786388a27730b6cd418f45a8e6271f6bbe1a00f31fcb97e65",
-      "bytes": 10052
+      "sha256": "8988b4f3204596318affb1576b204487e7e7a1f605b69016215faaca6929c36c",
+      "bytes": 10542
     },
     {
       "path": "android-app/app/src/main/assets/third_party_notices.txt",
@@ -267,20 +267,20 @@
     {
       "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/diagnostics/AndroidDiagnosticProvider.kt",
       "source": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/diagnostics/AndroidDiagnosticProvider.kt",
-      "sha256": "16c1e13de6d476d7fe83f6a48bbdc733010449ba637e3a22a8ee8347269a132a",
-      "bytes": 3111
+      "sha256": "21c76f0cad76958c1f00476e236a70b177cc147db2ed75a84ef4fbf7bc7d2861",
+      "bytes": 3219
     },
     {
       "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/diagnostics/DetailApi.kt",
       "source": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/diagnostics/DetailApi.kt",
-      "sha256": "5613dc4dadd9d833e1e8b5737bfb8046bd60eae698eeda20d67e70f604252ba1",
-      "bytes": 7531
+      "sha256": "2ebedede048cb300e1a2e5609dcaef6304c4f8fe70fc0600db9c548859609f4e",
+      "bytes": 7571
     },
     {
       "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/diagnostics/DetailJournal.kt",
       "source": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/diagnostics/DetailJournal.kt",
-      "sha256": "9b6a0759b945686d3656b4d4638ca81209275cab6dc8924a7108917e07ea96b2",
-      "bytes": 23836
+      "sha256": "d828766e8086d691e09b90fc636bdb388d99a9dc5aaf0033000b128e20f00871",
+      "bytes": 25169
     },
     {
       "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/diagnostics/DiagnosticApi.kt",
@@ -297,8 +297,14 @@
     {
       "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/diagnostics/DiagnosticStore.kt",
       "source": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/diagnostics/DiagnosticStore.kt",
-      "sha256": "4ff85349d1063e6abb3ee636851e6a08298f5e26ae3b11c0f986fec0683dad55",
-      "bytes": 29656
+      "sha256": "78caba03804c3f70fca8987d200471aaa915ff41ebc435382580bbe8246f32f7",
+      "bytes": 30053
+    },
+    {
+      "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/diagnostics/PasswordReminder.kt",
+      "source": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/diagnostics/PasswordReminder.kt",
+      "sha256": "94b0249896a95ba52bc4c4bd45747b1288a8195293cd8e3d51082046d75b8710",
+      "bytes": 3019
     },
     {
       "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/domain/ActivationRules.kt",
@@ -447,8 +453,8 @@
     {
       "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/platform/OrderNotifier.kt",
       "source": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/platform/OrderNotifier.kt",
-      "sha256": "e2519c907fde3c6d1a75cdddeafb083a491ae4cbe87bbeaf4820d2928fe57101",
-      "bytes": 18549
+      "sha256": "a3d0dd9658743a6e22f3f771ba09195aa5681abc7e8d2ba76f6068858b7f612a",
+      "bytes": 19136
     },
     {
       "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/platform/OrderReceiver.kt",
@@ -525,8 +531,8 @@
     {
       "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/site/PoswelClient.kt",
       "source": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/site/PoswelClient.kt",
-      "sha256": "480e86d7de88fe467b09f4d8535dba1c3c982c8449dee6526d9a57d312c8dbb0",
-      "bytes": 38426
+      "sha256": "ae90992bf5df1fb3f633f14ee8796f913ff9c3d5f7168e551646995372233b94",
+      "bytes": 38711
     },
     {
       "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/site/SafeSiteExtractor.kt",
@@ -567,8 +573,8 @@
     {
       "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/ui/AppVersionSettings.kt",
       "source": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/ui/AppVersionSettings.kt",
-      "sha256": "0cdb4ab3750e254a4d88486f791039cc65c7945a7eff104b229b8718d84e5962",
-      "bytes": 9602
+      "sha256": "1b67f7676bc8c36c8ae1a1a48b87cffe0c0824591c9682fbf6456997205d8378",
+      "bytes": 9641
     },
     {
       "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/ui/BackgroundSettings.kt",
@@ -711,14 +717,14 @@
     {
       "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/web/PoswelWebView.kt",
       "source": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/web/PoswelWebView.kt",
-      "sha256": "5141245d755d6a801267a583908bb286d661e887e289e36c6dd6eee110f42c73",
-      "bytes": 18358
+      "sha256": "d02759a1f6f051e8e40cbbf77e67dc70740c6629994cdcd49a5c29459979de6c",
+      "bytes": 18713
     },
     {
       "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/web/WebCapture.kt",
       "source": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/web/WebCapture.kt",
-      "sha256": "a10b160d369b6506ac74954afb8a116ba7b8fd23f6250145dd5715e59f8d7e51",
-      "bytes": 11128
+      "sha256": "ce17667f1a99847c27a4ebdef7d54061cb8b373a16fd41cecefd9dbcbf26d494",
+      "bytes": 13798
     },
     {
       "path": "android-app/app/src/main/java/com/fullmetalsonic/dosirak/web/WebCaptureGate.kt",
@@ -813,8 +819,8 @@
     {
       "path": "android-app/app/src/test/java/com/fullmetalsonic/dosirak/diagnostics/DetailStoreTest.kt",
       "source": "android-app/app/src/test/java/com/fullmetalsonic/dosirak/diagnostics/DetailStoreTest.kt",
-      "sha256": "bdfb299697b69e9e074e159713e944c1bc2b95e24b06dd7ea6ca6f8a91d9545e",
-      "bytes": 23333
+      "sha256": "d6e2d04671ebf207d2c62c5b8b758e32bea644428e5e84e85da2b4ad638aea31",
+      "bytes": 25691
     },
     {
       "path": "android-app/app/src/test/java/com/fullmetalsonic/dosirak/diagnostics/DiagnosticStoreTest.kt",
@@ -975,8 +981,8 @@
     {
       "path": "android-app/app/src/test/java/com/fullmetalsonic/dosirak/site/PoswelDetailTest.kt",
       "source": "android-app/app/src/test/java/com/fullmetalsonic/dosirak/site/PoswelDetailTest.kt",
-      "sha256": "8dfdcae6872cbf6a12cd6ede932572901c1c0e15fb4126e66ad2ddcdd8949cc5",
-      "bytes": 23455
+      "sha256": "7f46e61c2afbe333f69719fb562781789ac6b74efd5428168aedb820503f4a2d",
+      "bytes": 25326
     },
     {
       "path": "android-app/app/src/test/java/com/fullmetalsonic/dosirak/site/SafeSiteExtractorTest.kt",
@@ -1167,8 +1173,8 @@
     {
       "path": "PRIVACY.md",
       "source": "PRIVACY.md",
-      "sha256": "6ed59aecc19bad3786388a27730b6cd418f45a8e6271f6bbe1a00f31fcb97e65",
-      "bytes": 10052
+      "sha256": "8988b4f3204596318affb1576b204487e7e7a1f605b69016215faaca6929c36c",
+      "bytes": 10542
     },
     {
       "path": "README.md",
@@ -1179,8 +1185,8 @@
     {
       "path": "RELEASE_NOTES.md",
       "source": "RELEASE_NOTES.md",
-      "sha256": "abaca997cb95e0577700be70baea0ffc668df0f9a7d4b032e95fc27e65d1a5a2",
-      "bytes": 15502
+      "sha256": "01359787fcc44000fb747d5cbf7055f15ae11776e4fbe22c34d0ced708b5fe35",
+      "bytes": 16449
     },
     {
       "path": "scripts/Export-PublicStaging.ps1",
@@ -1220,9 +1226,9 @@
     }
   ],
   "apk": {
-    "path": "dist/poswel-dosirak-1.2.6.apk",
-    "sha256": "f40a131f733d43700067ed275868392e50edcc522de1c34d0a634fe81f14c79c",
-    "bytes": 12462820,
+    "path": "dist/poswel-dosirak-1.2.7.apk",
+    "sha256": "3060f5c1c0cca09811ed095e8ad669044c287b14249882a7377f91d1eb938c19",
+    "bytes": 12462976,
     "certificateSha256": "f32250b8101529189227a5c508e2b88cb9cdd75f0823a1bcaeaf733e585a1380",
     "signatureVerified": true,
     "debuggable": false

@@ -109,7 +109,11 @@ internal class DetailJournal(private val directory: File, private val gson: Gson
             if (id != active && runs[id].orEmpty().lastOrNull()?.epochMillis?.let { it in (now - DiagnosticStore.DEFAULT_RETENTION_MILLIS)..now } != true) remove(id)
         }
         while (runs.size > runCount || bytes + incoming > limit - SUMMARY_RESERVE || runs.values.sumOf { list -> list.count { it.observation.hasSnapshot() } } > snapshotCount) {
-            val oldest = runs.keys.firstOrNull { it != active } ?: break
+            val latest = runs.maxByOrNull { (_, rows) ->
+                rows.lastOrNull { it.observation.reminder != null }?.epochMillis ?: Long.MIN_VALUE
+            }?.takeIf { it.value.any { row -> row.observation.reminder != null } }?.key
+            val oldest = runs.keys.firstOrNull { it != active && it != latest }
+                ?: runs.keys.firstOrNull { it != active } ?: break
             remove(oldest)
         }
     }
@@ -142,6 +146,12 @@ internal class DetailJournal(private val directory: File, private val gson: Gson
                     return true
                 }
                 entry("summary.txt", summary + detailSummary())
+                val reminders = runs.values.flatten().filter { it.observation.reminder != null }.sortedBy { it.epochMillis }
+                if (reminders.isNotEmpty()) {
+                    entry("password-reminders.jsonl", reminders.takeLast(64).joinToString("\n", postfix = "\n") {
+                        gson.toJson(it.copy(observation = it.observation.copy(form = null, json = null, history = null)))
+                    })
+                }
                 entry("basic.jsonl", basic)
                 // Stream record lines to avoid a second complete archive-sized allocation.
                 zip.putNextEntry(ZipEntry("details.jsonl"))
@@ -226,6 +236,13 @@ internal class DetailJournal(private val directory: File, private val gson: Gson
         append("\nDetail facts (UTC wall time; elapsed time only within one process):\n")
         runs.forEach { (id, records) ->
             val last = records.lastOrNull()
+            val reminders = records.filter { it.observation.reminder != null }
+            reminders.firstOrNull()?.let { first ->
+                append("비밀번호 변경 안내 단서 · ").append(Instant.ofEpochMilli(first.epochMillis)
+                    .atZone(java.time.ZoneId.of("Asia/Seoul")).toLocalDateTime())
+                    .append(" KST · ").append(first.observation.source).append(" · ").append(first.observation.route)
+                    .append(" · ").append(reminders.size).append("건 · 연기 실행 여부 미확인\n")
+            }
             append("Run ").append(id).append(" processes=").append(records.map { it.processInstanceId }.distinct().size)
                 .append(" segments=").append(records.map { it.captureSegmentId }.distinct().size)
                 .append(" lastObserved=").append(last?.observation?.stage ?: last?.observation?.kind)
